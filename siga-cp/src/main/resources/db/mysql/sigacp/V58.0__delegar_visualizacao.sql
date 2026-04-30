@@ -1,6 +1,6 @@
 Insert into corporativo.cp_tipo_configuracao (ID_TP_CONFIGURACAO,DSC_TP_CONFIGURACAO,ID_SIT_CONFIGURACAO) values (44,'Delegar Visualização', 2);
 
-ALTER TABLE corporativo.dp_substituicao ADD (TP_SUBSTITUICAO char(1));
+ALTER TABLE corporativo.dp_substituicao ADD COLUMN TP_SUBSTITUICAO char(1);
 
 CREATE TABLE corporativo.dp_visualizacao 
    (	

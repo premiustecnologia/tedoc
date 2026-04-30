@@ -40,13 +40,13 @@ RUN wget https://github.com/projeto-siga/vizservice/releases/download/v1.0.0.0/v
 # https://api.github.com/repos/assijus/assijus/releases/latest
 RUN wget https://github.com/assijus/assijus/releases/download/v4.1.4/assijus.war -O ${DEPLOYMENTS_HOME}/assijus.war
 
-# Driver JDBC do PostgreSQL
-ENV JDBC_DRI na minha maquina VER_FILENAME 'postgresql-42.2.23.jar'
-RUN mkdir -p ${JBOSS_HOME}/modules/org/postgresql/main
-RUN wget https://jdbc.postgresql.org/download/${JDBC_DRIVER_FILENAME} -O ${JBOSS_HOME}/modules/org/postgresql/main/${JDBC_DRIVER_FILENAME}
-RUN touch ${JBOSS_HOME}/modules/org/postgresql/main/module.xml
-RUN echo "<?xml version=\"1.0\" ?><module xmlns=\"urn:jboss:module:1.1\" name=\"org.postgresql\"><resources><resource-root path=\"${JDBC_DRIVER_FILENAME}\"/></resources><dependencies><module name=\"javax.api\"/><module name=\"javax.transaction.api\"/></dependencies></module>" \
-  > ${JBOSS_HOME}/modules/org/postgresql/main/module.xml
+# Driver JDBC do MySQL
+ENV JDBC_DRIVER_FILENAME 'mysql-connector-j-8.0.33.jar'
+RUN mkdir -p ${JBOSS_HOME}/modules/com/mysql/main
+RUN wget https://repo1.maven.org/maven2/com/mysql/mysql-connector-j/8.0.33/${JDBC_DRIVER_FILENAME} -O ${JBOSS_HOME}/modules/com/mysql/main/${JDBC_DRIVER_FILENAME}
+RUN touch ${JBOSS_HOME}/modules/com/mysql/main/module.xml
+RUN echo "<?xml version=\"1.0\" ?><module xmlns=\"urn:jboss:module:1.1\" name=\"com.mysql\"><resources><resource-root path=\"${JDBC_DRIVER_FILENAME}\"/></resources><dependencies><module name=\"javax.api\"/><module name=\"javax.transaction.api\"/></dependencies></module>" \
+  > ${JBOSS_HOME}/modules/com/mysql/main/module.xml
 
 
 

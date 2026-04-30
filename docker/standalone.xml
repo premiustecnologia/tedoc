@@ -61,8 +61,8 @@
         <property name="siga.armazenamento.arquivo.tipo" value="TABELA"/>
         <property name="sigaex.upload.dir.temp" value="/tmp"/>
         <property name="siga.flyway.migrate" value="true"/>
-        <property name="siga.flyway.db" value="postgresql"/>
-        <property name="siga.hibernate.dialect" value="br.gov.jfrj.siga.base.FixedPostgreSQL95Dialect"/>
+        <property name="siga.flyway.db" value="mysql"/>
+        <property name="siga.hibernate.dialect" value="org.hibernate.dialect.MySQLDialect"/>
         <property name="sigaex.assinador.externo.popup.url" value="https://ittrufusion.appspot.com"/>
         <property name="sigaex.carimbo.sistema" value="siga-docker"/>
         <property name="sigaex.carimbo.url" value="https://ittrufusion.appspot.com/api/v1"/>
@@ -188,66 +188,66 @@
         </subsystem>
         <subsystem xmlns="urn:jboss:domain:bean-validation:1.0"/>
         <subsystem xmlns="urn:jboss:domain:core-management:1.0"/>
-        se eu<subsystem xmlns="urn:jboss:domain:datasources:5.0">
+        <subsystem xmlns="urn:jboss:domain:datasources:5.0">
             <datasources>
                 <datasource jndi-name="java:/jboss/datasources/SigaCpDS" pool-name="SigaCpDS" enabled="true" spy="true">
-                    <connection-url>jdbc:postgresql://172.17.0.1:5432/tedoc</connection-url>
-                    <driver>postgresql</driver>
+                    <connection-url>jdbc:mysql://172.17.0.1:3306/corporativo?useSSL=false&amp;allowPublicKeyRetrieval=true&amp;serverTimezone=UTC</connection-url>
+                    <driver>mysql</driver>
                     <pool>
                         <min-pool-size>24</min-pool-size>
                         <max-pool-size>64</max-pool-size>
                     </pool>
                     <security>
-                        <user-name>postgres</user-name>
-                        <password>postgres</password>
+                        <user-name>mysql</user-name>
+                        <password>mysql</password>
                     </security>
                     <validation>
-                        <valid-connection-checker class-name="org.jboss.jca.adapters.jdbc.extensions.postgres.PostgreSQLValidConnectionChecker" />
+                        <valid-connection-checker class-name="org.jboss.jca.adapters.jdbc.extensions.mysql.MySQLValidConnectionChecker" />
                         <validate-on-match>true</validate-on-match>
                         <background-validation>false</background-validation>
-                        <exception-sorter class-name="org.jboss.jca.adapters.jdbc.extensions.postgres.PostgreSQLExceptionSorter" />
+                        <exception-sorter class-name="org.jboss.jca.adapters.jdbc.extensions.mysql.MySQLExceptionSorter" />
                     </validation>
                     <timeout>
                         <idle-timeout-minutes>5</idle-timeout-minutes>
                     </timeout>
                 </datasource>
                 <datasource jndi-name="java:/jboss/datasources/SigaExDS" pool-name="SigaExDS" enabled="true" spy="true">
-                    <connection-url>jdbc:postgresql://172.17.0.1:5432/tedoc</connection-url>
-                    <driver>postgresql</driver>
+                    <connection-url>jdbc:mysql://172.17.0.1:3306/siga?useSSL=false&amp;allowPublicKeyRetrieval=true&amp;serverTimezone=UTC</connection-url>
+                    <driver>mysql</driver>
                     <pool>
                         <min-pool-size>24</min-pool-size>
                         <max-pool-size>64</max-pool-size>
                     </pool>
                     <security>
-                        <user-name>postgres</user-name>
-                        <password>postgres</password>
+                        <user-name>mysql</user-name>
+                        <password>mysql</password>
                     </security>
                     <validation>
-                        <valid-connection-checker class-name="org.jboss.jca.adapters.jdbc.extensions.postgres.PostgreSQLValidConnectionChecker" />
+                        <valid-connection-checker class-name="org.jboss.jca.adapters.jdbc.extensions.mysql.MySQLValidConnectionChecker" />
                         <validate-on-match>true</validate-on-match>
                         <background-validation>false</background-validation>
-                        <exception-sorter class-name="org.jboss.jca.adapters.jdbc.extensions.postgres.PostgreSQLExceptionSorter" />
+                        <exception-sorter class-name="org.jboss.jca.adapters.jdbc.extensions.mysql.MySQLExceptionSorter" />
                     </validation>
                     <timeout>
                         <idle-timeout-minutes>5</idle-timeout-minutes>
                     </timeout>
                 </datasource>
                 <datasource jndi-name="java:/jboss/datasources/SigaWfDS" pool-name="SigaWfDS" enabled="true" spy="true">
-                    <connection-url>jdbc:postgresql://172.17.0.1:5432/tedoc</connection-url>
-                    <driver>postgresql</driver>
+                    <connection-url>jdbc:mysql://172.17.0.1:3306/sigawf?useSSL=false&amp;allowPublicKeyRetrieval=true&amp;serverTimezone=UTC</connection-url>
+                    <driver>mysql</driver>
                     <pool>
                         <min-pool-size>24</min-pool-size>
                         <max-pool-size>64</max-pool-size>
                     </pool>
                     <security>
-                        <user-name>postgres</user-name>
-                        <password>postgres</password>
+                        <user-name>mysql</user-name>
+                        <password>mysql</password>
                     </security>
                     <validation>
-                        <valid-connection-checker class-name="org.jboss.jca.adapters.jdbc.extensions.postgres.PostgreSQLValidConnectionChecker" />
+                        <valid-connection-checker class-name="org.jboss.jca.adapters.jdbc.extensions.mysql.MySQLValidConnectionChecker" />
                         <validate-on-match>true</validate-on-match>
                         <background-validation>false</background-validation>
-                        <exception-sorter class-name="org.jboss.jca.adapters.jdbc.extensions.postgres.PostgreSQLExceptionSorter" />
+                        <exception-sorter class-name="org.jboss.jca.adapters.jdbc.extensions.mysql.MySQLExceptionSorter" />
                     </validation>
                     <timeout>
                         <idle-timeout-minutes>5</idle-timeout-minutes>
@@ -257,8 +257,8 @@
                     <driver name="h2" module="com.h2database.h2">
                         <xa-datasource-class>org.h2.jdbcx.JdbcDataSource</xa-datasource-class>
                     </driver>
-                    <driver name="postgresql" module="org.postgresql">
-                        <xa-datasource-class>org.postgresql.xa.PGXADataSource</xa-datasource-class>
+                    <driver name="mysql" module="com.mysql">
+                        <xa-datasource-class>com.mysql.cj.jdbc.MysqlXADataSource</xa-datasource-class>
                     </driver>
                 </drivers>
             </datasources>
