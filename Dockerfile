@@ -4,12 +4,12 @@ ARG SIGA_VERSAO=develop
 
 USER root
 
-COPY . /pbdoc/
-WORKDIR /pbdoc
+COPY . /tedoc/
+WORKDIR /tedoc
 RUN mvn clean package -Dmaven.test.skip -Dsiga.versao=${SIGA_VERSAO} -s settings.xml
 
 FROM docker.io/daggerok/jboss-eap-7.2:7.2.5-alpine
-LABEL org.opencontainers.image.authors="michelrisucci@codata.pb.gov.br"
+LABEL org.opencontainers.image.authors="wendell.lira@premiustecnologia.com.br"
 
 USER root
 
@@ -25,9 +25,9 @@ RUN chmod -R 777 ${JBOSS_HOME}
 USER ${JBOSS_USER}
 
 # Diretório-base de armazenamento de arquivos da aplicação
-ENV PBDOC_HOME /home/jboss/pbdoc
-RUN mkdir -p ${PBDOC_HOME}
-RUN chmod -R 777 ${PBDOC_HOME}
+ENV TEDOC_HOME /home/jboss/tedoc
+RUN mkdir -p ${TEDOC_HOME}
+RUN chmod -R 777 ${TEDOC_HOME}
 
 # Outros serviços que executam no JBoss
 ENV DEPLOYMENTS_HOME ${JBOSS_HOME}/standalone/deployments
@@ -41,7 +41,7 @@ RUN wget https://github.com/projeto-siga/vizservice/releases/download/v1.0.0.0/v
 RUN wget https://github.com/assijus/assijus/releases/download/v4.1.4/assijus.war -O ${DEPLOYMENTS_HOME}/assijus.war
 
 # Driver JDBC do PostgreSQL
-ENV JDBC_DRIVER_FILENAME 'postgresql-42.2.23.jar'
+ENV JDBC_DRI na minha maquina VER_FILENAME 'postgresql-42.2.23.jar'
 RUN mkdir -p ${JBOSS_HOME}/modules/org/postgresql/main
 RUN wget https://jdbc.postgresql.org/download/${JDBC_DRIVER_FILENAME} -O ${JBOSS_HOME}/modules/org/postgresql/main/${JDBC_DRIVER_FILENAME}
 RUN touch ${JBOSS_HOME}/modules/org/postgresql/main/module.xml
@@ -50,9 +50,9 @@ RUN echo "<?xml version=\"1.0\" ?><module xmlns=\"urn:jboss:module:1.1\" name=\"
 
 
 
-COPY --from=builder /pbdoc/target/*.war $DEPLOYMENTS_HOME/
-RUN mv ${JBOSS_HOME}/standalone/configuration/standalone.xml ${PBDOC_HOME}/standalone.xml.original
-COPY /docker/standalone.xml ${PBDOC_HOME}
+COPY --from=builder /tedoc/target/*.war $DEPLOYMENTS_HOME/
+RUN mv ${JBOSS_HOME}/standalone/configuration/standalone.xml ${TEDOC_HOME}/standalone.xml.original
+COPY /docker/standalone.xml ${TEDOC_HOME}
 
-# OPENSHIFT (config maps do standalone.xml com volume montado em $PBDOC_SCRIPTS_HOME)
-RUN ln -s ${PBDOC_HOME}/standalone.xml ${JBOSS_HOME}/standalone/configuration/standalone.xml
+# OPENSHIFT (config maps do standalone.xml com volume montado em $TEDOC_SCRIPTS_HOME)
+RUN ln -s ${TEDOC_HOME}/standalone.xml ${JBOSS_HOME}/standalone/configuration/standalone.xml

@@ -42,8 +42,8 @@
         <property name="sigaex.webdav.senha" value="968e9163-49a5-4e7b-8a1d-c200e0ec98a9"/>
         <property name="siga.recaptcha.key" value="6LfVjNEZAAAAAKb0EH7HNaDVwsIevTC53yqy_EFz"/>
         <property name="siga.recaptcha.pwd" value="6LfVjNEZAAAAAKb0EH7HNaDVwsIevTC53yqy_EFz"/>
-        <property name="siga.cabecalho.titulo" value="PBdoc"/>
-        <property name="siga.cabecalho.logo" value="/siga/imagens/pbdoc-b.png"/>
+        <property name="siga.cabecalho.titulo" value="TEdoc"/>
+        <property name="siga.cabecalho.logo" value="/siga/imagens/tedoc-b.png"/>
         <property name="sigaex.modelos.cabecalho.brasao" value="contextpath/imagens/paraiba.png"/>
         <property name="sigaex.modelos.cabecalho.titulo" value="Paraíba"/>
         <property name="sigaex.modelos.cabecalho.subtitulo" value="Governo do Estado"/>
@@ -57,7 +57,7 @@
         <property name="siga.smtp.auth.usuario" value="siga"/>
         <property name="siga.smtp.auth.senha" value="siga"/>
         <property name="siga.smtp.debug" value="false"/>
-        <property name="siga.smtp.usuario.remetente" value="Administrador do PBdoc&lt;pbdoc@codata.pb.gov.br&gt;"/>
+        <property name="siga.smtp.usuario.remetente" value="Administrador do PBdoc&lt;tedoc@codata.pb.gov.br&gt;"/>
         <property name="siga.armazenamento.arquivo.tipo" value="TABELA"/>
         <property name="sigaex.upload.dir.temp" value="/tmp"/>
         <property name="siga.flyway.migrate" value="true"/>
@@ -70,7 +70,7 @@
         <property name="pdf.tamanho.maximo" value="50000000" />
         <property name="siga.ambiente" value="desenv" />
         <property name="siga.base.url" value="http://localhost:8080" />
-        <property name="sigaex.diretorio.armazenamento.arquivos" value="/tmp/.pbdoc" />
+        <property name="sigaex.diretorio.armazenamento.arquivos" value="/tmp/.tedoc" />
     </system-properties>
     <management>
         <security-realms>
@@ -188,10 +188,10 @@
         </subsystem>
         <subsystem xmlns="urn:jboss:domain:bean-validation:1.0"/>
         <subsystem xmlns="urn:jboss:domain:core-management:1.0"/>
-        <subsystem xmlns="urn:jboss:domain:datasources:5.0">
+        se eu<subsystem xmlns="urn:jboss:domain:datasources:5.0">
             <datasources>
                 <datasource jndi-name="java:/jboss/datasources/SigaCpDS" pool-name="SigaCpDS" enabled="true" spy="true">
-                    <connection-url>jdbc:postgresql://172.17.0.1:5432/pbdoc</connection-url>
+                    <connection-url>jdbc:postgresql://172.17.0.1:5432/tedoc</connection-url>
                     <driver>postgresql</driver>
                     <pool>
                         <min-pool-size>24</min-pool-size>
@@ -212,7 +212,7 @@
                     </timeout>
                 </datasource>
                 <datasource jndi-name="java:/jboss/datasources/SigaExDS" pool-name="SigaExDS" enabled="true" spy="true">
-                    <connection-url>jdbc:postgresql://172.17.0.1:5432/pbdoc</connection-url>
+                    <connection-url>jdbc:postgresql://172.17.0.1:5432/tedoc</connection-url>
                     <driver>postgresql</driver>
                     <pool>
                         <min-pool-size>24</min-pool-size>
@@ -233,7 +233,7 @@
                     </timeout>
                 </datasource>
                 <datasource jndi-name="java:/jboss/datasources/SigaWfDS" pool-name="SigaWfDS" enabled="true" spy="true">
-                    <connection-url>jdbc:postgresql://172.17.0.1:5432/pbdoc</connection-url>
+                    <connection-url>jdbc:postgresql://172.17.0.1:5432/tedoc</connection-url>
                     <driver>postgresql</driver>
                     <pool>
                         <min-pool-size>24</min-pool-size>
