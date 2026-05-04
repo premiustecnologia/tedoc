@@ -59,7 +59,7 @@
         <property name="siga.smtp.debug" value="false"/>
         <property name="siga.smtp.usuario.remetente" value="Administrador do PBdoc&lt;tedoc@codata.pb.gov.br&gt;"/>
         <property name="siga.armazenamento.arquivo.tipo" value="TABELA"/>
-        <property name="sigaex.upload.dir.temp" value="/tmp"/>
+        <property name="sigaex.upload.dir.temp" value="${env.SIGAEX_UPLOAD_DIR_TEMP:/tmp}"/>
         <property name="siga.flyway.migrate" value="true"/>
         <property name="siga.flyway.db" value="mysql"/>
         <property name="siga.hibernate.dialect" value="org.hibernate.dialect.MySQLDialect"/>
@@ -70,7 +70,7 @@
         <property name="pdf.tamanho.maximo" value="50000000" />
         <property name="siga.ambiente" value="desenv" />
         <property name="siga.base.url" value="http://localhost:8080" />
-        <property name="sigaex.diretorio.armazenamento.arquivos" value="/tmp/.tedoc" />
+        <property name="sigaex.diretorio.armazenamento.arquivos" value="${env.SIGAEX_STORAGE_DIR:/home/jboss/tedoc/storage}" />
     </system-properties>
     <management>
         <security-realms>

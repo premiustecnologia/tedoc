@@ -1,3 +1,157 @@
-include:
-  project: cicd/pipelines
-  file: pipeline.yml
+stages:
+  - build
+  - deploy
+  - notificacao
+
+workflow:
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "develop"'
+    - if: '$CI_COMMIT_TAG'
+    - when: never
+
+variables:
+  DOCKER_TLS_CERTDIR: ""
+  DOCKER_HOST: tcp://docker:2375
+  AWS_DEFAULT_REGION: "us-east-1"
+  ECS_CLUSTER_NAME: "tedoc-cluster"
+  ECS_SERVICE_NAME_HML: "tedoc-hml-service"
+  STORAGE_BUCKET_HML: "tedoc-hml-data"
+  STORAGE_PREFIX_HML: "tedoc/hml"
+
+build_image:
+  stage: build
+  image: docker:26.1.4
+  services:
+    - docker:26.1.4-dind
+  before_script:
+    - |
+      if [ -n "$CI_COMMIT_TAG" ]; then
+        export IMAGE_TAG="$CI_COMMIT_TAG"
+      else
+        export IMAGE_TAG="develop"
+      fi
+      export IMAGE_SHA_TAG="$CI_COMMIT_SHORT_SHA"
+      echo "IMAGE_TAG=$IMAGE_TAG" >> build.env
+      echo "IMAGE_SHA_TAG=$IMAGE_SHA_TAG" >> build.env
+  script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    - docker build -t "${CI_REGISTRY_IMAGE}:${IMAGE_TAG}" -t "${CI_REGISTRY_IMAGE}:${IMAGE_SHA_TAG}" -f Dockerfile .
+    - docker push "${CI_REGISTRY_IMAGE}:${IMAGE_TAG}"
+    - docker push "${CI_REGISTRY_IMAGE}:${IMAGE_SHA_TAG}"
+  artifacts:
+    reports:
+      dotenv: build.env
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "develop"'
+    - if: '$CI_COMMIT_TAG'
+
+.deploy_template:
+  stage: deploy
+  image: python:3.11
+  before_script:
+    - pip install awscli
+    - apt-get update && apt-get install -y jq >/dev/null
+
+.deploy_ecs_with_image_template:
+  extends: .deploy_template
+  script:
+    - |
+      if [ "$CI_COMMIT_BRANCH" = "develop" ]; then
+        export DEPLOY_TAG="$IMAGE_SHA_TAG"
+      else
+        export DEPLOY_TAG="$IMAGE_TAG"
+      fi
+      export FULL_IMAGE="${CI_REGISTRY_IMAGE}:${DEPLOY_TAG}"
+      SECRET_ARN="${GITLAB_SECRET_ARN:-arn:aws:secretsmanager:us-east-1:555289298028:secret:gitlab-creds-sigas-Oi0AQN}"
+      EXEC_ROLE="tedoc-ecs-task-execution-role"
+      POLICY=$(jq -n --arg arn "$SECRET_ARN" '{Version:"2012-10-17",Statement:[{Effect:"Allow",Action:"secretsmanager:GetSecretValue",Resource:$arn}]}')
+      aws iam put-role-policy --role-name "$EXEC_ROLE" --policy-name allow-gitlab-registry-secret --policy-document "$POLICY" --region "$AWS_DEFAULT_REGION"
+    - export TASK_DEF_ARN="$(aws ecs describe-services --cluster "$ECS_CLUSTER_NAME" --services "$ECS_SERVICE_NAME" --query 'services[0].taskDefinition' --output text --region "$AWS_DEFAULT_REGION")"
+    - export TASK_DEF_JSON="$(aws ecs describe-task-definition --task-definition "$TASK_DEF_ARN" --query 'taskDefinition' --output json --region "$AWS_DEFAULT_REGION")"
+    - |
+      export STORAGE_BUCKET_VALUE="${STORAGE_BUCKET:-$STORAGE_BUCKET_HML}"
+      export STORAGE_PREFIX_VALUE="${STORAGE_PREFIX:-$STORAGE_PREFIX_HML}"
+      export STORAGE_ENDPOINT_VALUE="${STORAGE_ENDPOINT:-}"
+      export STORAGE_ACCESS_KEY_VALUE="${STORAGE_ACCESS_KEY:-}"
+      export STORAGE_SECRET_KEY_VALUE="${STORAGE_SECRET_KEY:-}"
+      export NEW_TASK_DEF_JSON="$(echo "$TASK_DEF_JSON" | jq --arg IMAGE "$FULL_IMAGE" --arg STORAGE_BUCKET "$STORAGE_BUCKET_VALUE" --arg STORAGE_PREFIX "$STORAGE_PREFIX_VALUE" --arg AWS_REGION "$AWS_DEFAULT_REGION" --arg STORAGE_ENDPOINT "$STORAGE_ENDPOINT_VALUE" --arg STORAGE_ACCESS_KEY "$STORAGE_ACCESS_KEY_VALUE" --arg STORAGE_SECRET_KEY "$STORAGE_SECRET_KEY_VALUE" '
+        .containerDefinitions[0].image = $IMAGE
+        | .containerDefinitions[0].environment = (
+            (.containerDefinitions[0].environment // [])
+            | map(select(.name != "STORAGE_BUCKET" and .name != "STORAGE_PREFIX" and .name != "AWS_REGION" and .name != "STORAGE_ENDPOINT" and .name != "STORAGE_ACCESS_KEY" and .name != "STORAGE_SECRET_KEY"))
+            + [{"name":"STORAGE_BUCKET","value":$STORAGE_BUCKET},{"name":"STORAGE_PREFIX","value":$STORAGE_PREFIX},{"name":"AWS_REGION","value":$AWS_REGION}]
+            + (if ($STORAGE_ENDPOINT|length) > 0 then [{"name":"STORAGE_ENDPOINT","value":$STORAGE_ENDPOINT}] else [] end)
+            + (if ($STORAGE_ACCESS_KEY|length) > 0 then [{"name":"STORAGE_ACCESS_KEY","value":$STORAGE_ACCESS_KEY}] else [] end)
+            + (if ($STORAGE_SECRET_KEY|length) > 0 then [{"name":"STORAGE_SECRET_KEY","value":$STORAGE_SECRET_KEY}] else [] end)
+          )
+        | del(.taskDefinitionArn,.revision,.status,.requiresAttributes,.compatibilities,.registeredAt,.registeredBy)
+      ')"
+    - export NEW_TASK_DEF_ARN="$(aws ecs register-task-definition --cli-input-json "$NEW_TASK_DEF_JSON" --query 'taskDefinition.taskDefinitionArn' --output text --region "$AWS_DEFAULT_REGION")"
+    - aws ecs update-service --cluster "$ECS_CLUSTER_NAME" --service "$ECS_SERVICE_NAME" --desired-count 0 --region "$AWS_DEFAULT_REGION"
+    - timeout 3m aws ecs wait services-stable --cluster "$ECS_CLUSTER_NAME" --services "$ECS_SERVICE_NAME" --region "$AWS_DEFAULT_REGION" || true
+    - aws ecs update-service --cluster "$ECS_CLUSTER_NAME" --service "$ECS_SERVICE_NAME" --task-definition "$NEW_TASK_DEF_ARN" --desired-count 1 --region "$AWS_DEFAULT_REGION"
+    - |
+      for i in $(seq 1 15); do
+        if aws ecs describe-services --cluster "$ECS_CLUSTER_NAME" --services "$ECS_SERVICE_NAME" --region "$AWS_DEFAULT_REGION" \
+          --query 'services[0].runningCount' --output text | grep -q "^1$"; then
+          echo "Servico estabilizado com 1 task em execucao."
+          break
+        fi
+        echo "Aguardando estabilizar ($i/15)..."
+        sleep 20
+      done
+    - |
+      if ! aws ecs describe-services --cluster "$ECS_CLUSTER_NAME" --services "$ECS_SERVICE_NAME" --region "$AWS_DEFAULT_REGION" \
+        --query 'services[0].runningCount' --output text | grep -q "^1$"; then
+        echo "Servico nao estabilizou. Diagnostico:"
+        aws ecs describe-services --cluster "$ECS_CLUSTER_NAME" --services "$ECS_SERVICE_NAME" --region "$AWS_DEFAULT_REGION" \
+          --query 'services[0].{Desired:desiredCount,Running:runningCount,Pending:pendingCount,Deployments:deployments[*].{Id:id,Status:status,RolloutState:rolloutState,RolloutStateReason:rolloutStateReason},Events:events[0:10].[createdAt,message]}' \
+          --output json
+        TG_ARN=$(aws ecs describe-services --cluster "$ECS_CLUSTER_NAME" --services "$ECS_SERVICE_NAME" --region "$AWS_DEFAULT_REGION" --query 'services[0].loadBalancers[0].targetGroupArn' --output text)
+        if [ "$TG_ARN" != "None" ]; then
+          aws elbv2 describe-target-health --target-group-arn "$TG_ARN" --region "$AWS_DEFAULT_REGION" \
+            --query 'TargetHealthDescriptions[].{Id:Target.Id,Port:Target.Port,State:TargetHealth.State,Reason:TargetHealth.Reason,Description:TargetHealth.Description}' \
+            --output table
+        fi
+        exit 1
+      fi
+
+deploy:homolog:
+  extends: .deploy_ecs_with_image_template
+  variables:
+    ECS_SERVICE_NAME: "$ECS_SERVICE_NAME_HML"
+  environment:
+    name: homolog
+    url: https://tedoc.premiustecnologia.com.br
+  needs:
+    - build_image
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "develop"'
+
+notificar_success:
+  stage: notificacao
+  image: curlimages/curl:latest
+  script:
+    - 'ENV_NAME="HOMOLOGACAO"; DOMAIN="tedoc.premiustecnologia.com.br"'
+    - |
+      curl -X POST "$TELEGRAM_API_KEY_SEND" \
+      -d "chat_id=$TELEGRAM_CHAT_ID" \
+      -d "parse_mode=Markdown" \
+      -d "text=(AWS) Deploy TEDOC em *$ENV_NAME* (*$DOMAIN*) - ✅ *CONCLUÍDO*"
+  when: on_success
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "develop"'
+
+notificar_failure:
+  stage: notificacao
+  image: curlimages/curl:latest
+  script:
+    - 'ENV_NAME="HOMOLOGACAO"; DOMAIN="tedoc.premiustecnologia.com.br"'
+    - |
+      curl -X POST "$TELEGRAM_API_KEY_SEND" \
+      -d "chat_id=$TELEGRAM_CHAT_ID" \
+      -d "parse_mode=Markdown" \
+      -d "text=(AWS) Deploy TEDOC em *$ENV_NAME* (*$DOMAIN*) - ❌ *FALHOU*"
+  when: on_failure
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "develop"'

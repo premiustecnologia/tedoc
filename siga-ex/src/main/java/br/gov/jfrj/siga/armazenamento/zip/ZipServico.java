@@ -11,8 +11,6 @@ import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
-import java.time.Duration;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.zip.ZipEntry;
@@ -31,10 +29,23 @@ import br.gov.jfrj.siga.ex.ExArquivoFilesystem;
 public abstract class ZipServico {
 
 	private static final Logger log = Logger.getLogger(ZipServico.class);
+	private static volatile ZipStorageBackend backend;
 
 	private static final int CODIGO_ERRO_ZIP_SERVICO = 1050;
 
 	private ZipServico() {}
+
+	static ZipStorageBackend backend() {
+		if (backend == null) {
+			synchronized (ZipServico.class) {
+				if (backend == null) {
+					backend = new ZipS3StorageBackend();
+					log.info("Zip storage provider em uso: s3/minio");
+				}
+			}
+		}
+		return backend;
+	}
 
 	public static File referenciaArquivo(ExArquivoFilesystem exArquivo) {
 		try {
@@ -90,25 +101,7 @@ public abstract class ZipServico {
 	}
 
 	public static byte[] ler(@NotNull ExArquivoFilesystem exArquivo) {
-		try {
-			File zipFile = referenciaArquivo(exArquivo);
-			if (!zipFile.exists()) {
-				return null;
-			}
-
-			final Instant start = Instant.now();
-			final byte[] zipByteArray = FileUtils.readFileToByteArray(zipFile);
-			if (log.isDebugEnabled()) {
-				log.debug("[ZIP FILE] [I/O READ] [EXECUTION TIME]:  " + Duration.between(start, Instant.now()).getSeconds() + " seconds | " + zipFile.getAbsolutePath());
-			}
-			return zipByteArray;
-		} catch (Exception e) {
-			final String mensagem = "[ZIP FILE] [I/O READ] "
-					+ "Não foi possível ler os dados do arquivo referenciado a partir do registro na tabela \""
-					+ exArquivo.getNomeTabela()
-					+ "\" no ID=" + exArquivo.getId();
-			throw new AplicacaoException(mensagem, CODIGO_ERRO_ZIP_SERVICO, e);
-		}
+		return backend().read(exArquivo);
 	}
 
 	public static void gravarItem(@NotNull ExArquivoFilesystem exArquivo, byte[] itemBytes, @NotNull ZipItem item) {
@@ -119,37 +112,11 @@ public abstract class ZipServico {
 	}
 
 	public static void gravar(@NotNull ExArquivoFilesystem exArquivo, byte[] zipBytes) {
-		File zipFile = referenciaArquivo(exArquivo);
-		try {
-			if (zipBytes == null) {
-				apagarArquivo(zipFile);
-			} else {
-				log.debugf("Despejando arquivo %s no filesystem", zipFile.getAbsolutePath());
-
-				final Instant start = Instant.now();
-				FileUtils.writeByteArrayToFile(zipFile, zipBytes, false);
-				if (log.isDebugEnabled()) {
-					log.debug("[ZIP FILE] [I/O WRITE] [EXECUTION TIME]: " + Duration.between(start, Instant.now()).getSeconds() + " seconds | " + zipFile.getAbsolutePath());
-				}
-			}
-		} catch (Exception e) {
-			throw new AplicacaoException("Não foi possível gravar arquivo do documento " + exArquivo.getId() + " no sistema de arquivos", CODIGO_ERRO_ZIP_SERVICO, e);
-		}
+		backend().write(exArquivo, zipBytes);
 	}
 
 	public static void apagar(@NotNull ExArquivoFilesystem exArquivo) {
-		File zipFile = referenciaArquivo(exArquivo);
-		apagarArquivo(zipFile);
-	}
-
-	private static void apagarArquivo(File referencia) {
-		try {
-			if (referencia.exists()) {
-				FileUtils.forceDelete(referencia);
-			}
-		} catch (Exception e) {
-			throw new AplicacaoException("Não foi possível apagar os dados do arquivo " + referencia.getAbsolutePath() + " no sistema de arquivos", CODIGO_ERRO_ZIP_SERVICO, e);
-		}
+		backend().delete(exArquivo);
 	}
 
 	/**
